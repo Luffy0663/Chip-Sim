@@ -1,0 +1,25 @@
+{
+  "name": "Chip Table — Cross-Device Chip Simulator",
+  "short_name": "Chip Table",
+  "description": "Zero-dependency real-time cross-device poker, rummy, and free-form chip simulator.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b110e",
+  "theme_color": "#0b110e",
+  "icons": [
+    {
+      "src": "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%230b110e'/%3E%3Ccircle cx='96' cy='96' r='70' fill='%2311261c' stroke='%23d4af37' stroke-width='10'/%3E%3Ccircle cx='96' cy='96' r='54' fill='none' stroke='%23f3efe0' stroke-width='8' stroke-dasharray='16 12'/%3E%3Ccircle cx='96' cy='96' r='34' fill='%230b110e' stroke='%23d4af37' stroke-width='4'/%3E%3Ctext x='96' y='107' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='800' font-size='30' fill='%23d4af37'%3E%E2%99%A0%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='108' fill='%230b110e'/%3E%3Ccircle cx='256' cy='256' r='186' fill='%2311261c' stroke='%23d4af37' stroke-width='26'/%3E%3Ccircle cx='256' cy='256' r='144' fill='none' stroke='%23f3efe0' stroke-width='20' stroke-dasharray='42 32'/%3E%3Ccircle cx='256' cy='256' r='90' fill='%230b110e' stroke='%23d4af37' stroke-width='10'/%3E%3Ctext x='256' y='284' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='800' font-size='82' fill='%23d4af37'%3E%E2%99%A0%3C/text%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

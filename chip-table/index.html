@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b110e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Chip Table</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%2311261c' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23f3efe0' stroke-width='3' stroke-dasharray='7 5'/%3E%3Ctext x='32' y='40' text-anchor='middle' font-size='22' fill='%23d4af37'%3E%E2%99%A0%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- ==================== VIEW 1: HOME / LOBBY ==================== -->
+    <main id="view-lobby" data-view="lobby" class="view view-lobby">
+      <header class="lobby-header">
+        <div class="brand">
+          <div class="brand-chip" aria-hidden="true">♠</div>
+          <div>
+            <h1>Chip Table</h1>
+            <p class="subtitle">Real-time cross-device chip ledger</p>
+          </div>
+        </div>
+        <button id="btn-open-settings" type="button" class="btn-icon" aria-label="Firebase Sync Settings" title="Sync Settings">
+          <span id="lobby-sync-dot" class="sync-dot local"></span>
+          <span>Sync</span>
+        </button>
+      </header>
+
+      <div class="lobby-grid">
+        <!-- Create Table -->
+        <section class="card" aria-labelledby="create-title">
+          <h2 id="create-title">Create Table</h2>
+          <form id="form-create" autocomplete="off">
+            <div class="field">
+              <label>Game Mode</label>
+              <div class="segmented" role="radiogroup" aria-label="Game Mode">
+                <button type="button" class="seg-btn active" data-mode="poker">Poker</button>
+                <button type="button" class="seg-btn" data-mode="rummy">Rummy</button>
+                <button type="button" class="seg-btn" data-mode="freeform">Free-Form</button>
+              </div>
+              <input id="create-mode" type="hidden" value="poker" />
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="create-stack">Starting Stack</label>
+                <input id="create-stack" type="number" step="any" min="0.01" value="1000" required inputmode="decimal" />
+              </div>
+              <div class="field">
+                <label for="create-unit">Base Chip Unit</label>
+                <input id="create-unit" type="number" step="any" min="0.01" value="5" required inputmode="decimal" />
+              </div>
+            </div>
+
+            <div id="poker-blinds-row" class="field-row">
+              <div class="field">
+                <label for="create-sb">Small Blind</label>
+                <input id="create-sb" type="number" step="any" min="0" value="5" inputmode="decimal" />
+              </div>
+              <div class="field">
+                <label for="create-bb">Big Blind</label>
+                <input id="create-bb" type="number" step="any" min="0" value="10" inputmode="decimal" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="create-name">Host Display Name</label>
+              <input id="create-name" type="text" maxlength="18" placeholder="e.g. Alex" required />
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">Create &amp; Deal</button>
+          </form>
+        </section>
+
+        <!-- Join Table -->
+        <section class="card" aria-labelledby="join-title">
+          <h2 id="join-title">Join Table</h2>
+          <form id="form-join" autocomplete="off">
+            <div class="field">
+              <label for="join-code">4-Letter Room Code</label>
+              <input id="join-code" type="text" maxlength="4" minlength="4" placeholder="ABCD" class="input-code" required autocapitalize="characters" />
+            </div>
+            <div class="field">
+              <label for="join-name">Your Display Name</label>
+              <input id="join-name" type="text" maxlength="18" placeholder="e.g. Sam" required />
+            </div>
+            <button type="submit" class="btn btn-secondary btn-block">Join Table</button>
+          </form>
+          <p class="lobby-hint">
+            No Firebase needed for same-browser multi-tab play. Configure Firebase RTDB in <strong>Sync</strong> for cross-device tables.
+          </p>
+        </section>
+      </div>
+    </main>
+
+    <!-- ==================== VIEW 2: THE TABLE ==================== -->
+    <main id="view-table" data-view="table" class="view view-table" hidden>
+      <!-- Top Bar -->
+      <header class="table-topbar">
+        <div class="topbar-left">
+          <button id="btn-room-pill" type="button" class="pill pill-room" title="Share Room &amp; QR Code">
+            <span class="pill-label">ROOM</span>
+            <strong id="table-room-code">----</strong>
+          </button>
+          <span id="table-mode-badge" class="pill pill-mode">POKER</span>
+          <span id="table-sync-pill" class="pill pill-sync local">
+            <span id="table-sync-dot" class="sync-dot local"></span>
+            <span id="table-sync-text">Local</span>
+          </span>
+        </div>
+        <div class="topbar-actions">
+          <button id="btn-mute" type="button" class="btn-icon-sm" aria-label="Toggle Sound" title="Sound On/Off">🔊</button>
+          <button id="btn-undo" type="button" class="btn-icon-sm" aria-label="Host Undo" title="Undo Last Action" hidden>↩</button>
+          <button id="btn-rebuy" type="button" class="btn-chip-sm" title="Rebuy or Add-On">+ Rebuy</button>
+          <button id="btn-settle" type="button" class="btn-chip-sm btn-gold" title="Settle Up">Settle</button>
+          <button id="btn-leave" type="button" class="btn-icon-sm btn-danger-ghost" aria-label="Leave Table" title="Leave Table">✕</button>
+        </div>
+      </header>
+
+      <!-- Center Felt -->
+      <section class="felt-stage" aria-label="Table Felt">
+        <div class="felt-oval">
+          <div class="felt-rim"></div>
+
+          <!-- Radial Seats Container -->
+          <div id="seats-ring" class="seats-ring"></div>
+
+          <!-- Center Dynamic Area: Poker / Freeform Pot -->
+          <div id="center-pot-panel" class="center-panel">
+            <div id="street-badge" class="street-badge">PRE-FLOP</div>
+            <div id="pot-pile" class="pot-pile">
+              <div class="pot-chips-visual" aria-hidden="true">
+                <span class="mini-chip c1"></span>
+                <span class="mini-chip c2"></span>
+                <span class="mini-chip c3"></span>
+              </div>
+              <div class="pot-readout">
+                <span class="pot-label">POT</span>
+                <strong id="pot-amount">0</strong>
+              </div>
+            </div>
+            <div id="side-pots-list" class="side-pots-list"></div>
+            <div id="host-poker-controls" class="host-center-controls" hidden>
+              <button id="btn-next-street" type="button" class="btn-mini">Next Street</button>
+              <button id="btn-award-pot" type="button" class="btn-mini btn-mini-gold">Award Pot</button>
+              <button id="btn-next-hand" type="button" class="btn-mini">Next Hand</button>
+            </div>
+          </div>
+
+          <!-- Center Dynamic Area: Rummy Scorecard -->
+          <div id="center-rummy-panel" class="center-panel rummy-panel" hidden>
+            <div class="rummy-header">
+              <span id="rummy-round-label" class="street-badge">ROUND 1</span>
+              <span class="rummy-sub">Tap Winner, then enter drops</span>
+            </div>
+            <div id="rummy-scorecard" class="rummy-scorecard"></div>
+            <div class="rummy-footer">
+              <button id="btn-rummy-commit" type="button" class="btn btn-primary btn-sm">Commit Round</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bottom Thumb Deck -->
+      <footer class="thumb-deck">
+        <!-- Staging Rail -->
+        <div id="staging-rail" class="staging-rail" aria-label="Bet Staging Rail">
+          <div id="staging-drag-pill" class="staging-drag-pill">
+            <div class="staging-info">
+              <span class="staging-hint">▲ Swipe up or tap Toss</span>
+              <strong id="staged-amount">0</strong>
+            </div>
+            <div id="staged-chips-visual" class="staged-chips-visual" aria-hidden="true"></div>
+          </div>
+          <div class="staging-btns">
+            <button id="btn-clear-stage" type="button" class="btn-stage-clear" title="Clear Staged Chips">Clear</button>
+            <button id="btn-toss-stage" type="button" class="btn-stage-toss">Toss</button>
+          </div>
+        </div>
+
+        <!-- Auto-scaled Chip Tray -->
+        <div id="chip-tray" class="chip-tray" aria-label="Chip Denominations">
+          <!-- Populated dynamically by app.js with 5 denominations + Custom -->
+        </div>
+
+        <!-- Context-Aware Action Row -->
+        <div id="action-row" class="action-row">
+          <!-- Poker Controls -->
+          <div id="poker-actions" class="action-group">
+            <button id="btn-check-call" type="button" class="btn-act btn-act-call">Check</button>
+            <button id="btn-all-in" type="button" class="btn-act btn-act-allin">All-In</button>
+            <button id="btn-hold-fold" type="button" class="btn-act btn-act-fold">
+              <span class="fold-fill" id="fold-fill"></span>
+              <span class="fold-label">Hold to Fold</span>
+            </button>
+          </div>
+          <!-- Free-Form Controls -->
+          <div id="freeform-actions" class="action-group" hidden>
+            <button id="btn-ff-take" type="button" class="btn-act btn-act-call">Take Change</button>
+            <button id="btn-ff-award" type="button" class="btn-act btn-act-gold">Award / Split Pot</button>
+          </div>
+          <!-- Rummy Controls -->
+          <div id="rummy-actions" class="action-group" hidden>
+            <span class="rummy-deck-hint">Use center scorecard to record drops &amp; commit round</span>
+          </div>
+        </div>
+      </footer>
+    </main>
+
+    <!-- ==================== VIEW 3: SETTLEMENT MODAL ==================== -->
+    <div id="modal-settlement" data-view="settlement" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="settle-title">
+      <div class="modal-card modal-lg">
+        <div class="modal-header">
+          <h2 id="settle-title">End-of-Night Settlement</h2>
+          <button type="button" class="btn-icon-sm modal-close" data-close="modal-settlement" aria-label="Close">✕</button>
+        </div>
+        <div class="modal-body">
+          <div id="settle-unallocated" class="alert-banner" hidden></div>
+          <div class="table-wrap">
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th>Player</th>
+                  <th>Buy-In</th>
+                  <th>Stack</th>
+                  <th>Net</th>
+                </tr>
+              </thead>
+              <tbody id="settle-ledger-body"></tbody>
+            </table>
+          </div>
+          <h3 class="section-label">Minimum Transfers</h3>
+          <ul id="settle-transfers-list" class="transfers-list"></ul>
+        </div>
+        <div class="modal-footer">
+          <button id="btn-copy-settlement" type="button" class="btn btn-secondary">Copy Summary</button>
+          <button type="button" class="btn btn-primary modal-close" data-close="modal-settlement">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: FIREBASE SETTINGS ==================== -->
+    <div id="modal-settings" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="settings-title">Firebase RTDB Sync</h2>
+          <button type="button" class="btn-icon-sm modal-close" data-close="modal-settings" aria-label="Close">✕</button>
+        </div>
+        <form id="form-firebase" class="modal-body" autocomplete="off">
+          <p class="modal-desc">
+            Paste your Firebase Web App config JSON or fill the fields below for cross-device sync. Leave empty to use instant Local Multi-Tab mode.
+          </p>
+          <div class="field">
+            <label for="fb-json">Paste Config JSON (Optional)</label>
+            <textarea id="fb-json" rows="3" placeholder='{"apiKey":"...","authDomain":"...","databaseURL":"https://...","projectId":"..."}'></textarea>
+          </div>
+          <div class="field">
+            <label for="fb-api-key">apiKey</label>
+            <input id="fb-api-key" type="text" placeholder="AIzaSy..." />
+          </div>
+          <div class="field">
+            <label for="fb-auth-domain">authDomain</label>
+            <input id="fb-auth-domain" type="text" placeholder="your-app.firebaseapp.com" />
+          </div>
+          <div class="field">
+            <label for="fb-db-url">databaseURL</label>
+            <input id="fb-db-url" type="url" placeholder="https://your-app-default-rtdb.firebaseio.com" />
+          </div>
+          <div class="field">
+            <label for="fb-project-id">projectId</label>
+            <input id="fb-project-id" type="text" placeholder="your-app" />
+          </div>
+          <div class="modal-footer">
+            <button id="btn-fb-clear" type="button" class="btn btn-secondary">Use Local Mode</button>
+            <button type="submit" class="btn btn-primary">Save &amp; Connect</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: QR & INVITE SHARE ==================== -->
+    <div id="modal-invite" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="invite-title">
+      <div class="modal-card modal-sm">
+        <div class="modal-header">
+          <h2 id="invite-title">Invite Players</h2>
+          <button type="button" class="btn-icon-sm modal-close" data-close="modal-invite" aria-label="Close">✕</button>
+        </div>
+        <div class="modal-body invite-body">
+          <div class="qr-frame">
+            <canvas id="qr-canvas" width="220" height="220" aria-label="Room Invite QR Code"></canvas>
+          </div>
+          <div class="invite-code-display">
+            <span>Room Code</span>
+            <strong id="invite-room-code">----</strong>
+          </div>
+          <p id="invite-url-text" class="invite-url"></p>
+        </div>
+        <div class="modal-footer">
+          <button id="btn-copy-invite" type="button" class="btn btn-primary btn-block">Copy Invite Link</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: REBUY / ADD-ON ==================== -->
+    <div id="modal-rebuy" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="rebuy-title">
+      <div class="modal-card modal-sm">
+        <div class="modal-header">
+          <h2 id="rebuy-title">Rebuy / Add-On</h2>
+          <button type="button" class="btn-icon-sm modal-close" data-close="modal-rebuy" aria-label="Close">✕</button>
+        </div>
+        <form id="form-rebuy" class="modal-body" autocomplete="off">
+          <div class="field">
+            <label for="rebuy-player">Player</label>
+            <select id="rebuy-player"></select>
+          </div>
+          <div class="field">
+            <label for="rebuy-amount">Amount</label>
+            <input id="rebuy-amount" type="number" step="any" min="0.01" required inputmode="decimal" />
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary modal-close" data-close="modal-rebuy">Cancel</button>
+            <button type="submit" class="btn btn-primary">Add Chips</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: CUSTOM AMOUNT KEYPAD ==================== -->
+    <div id="modal-custom-amount" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="custom-title">
+      <div class="modal-card modal-sm">
+        <div class="modal-header">
+          <h2 id="custom-title">Custom Stage Amount</h2>
+          <button type="button" class="btn-icon-sm modal-close" data-close="modal-custom-amount" aria-label="Close">✕</button>
+        </div>
+        <div class="modal-body">
+          <div id="keypad-display" class="keypad-display">0</div>
+          <div class="keypad-grid" id="keypad-grid">
+            <button type="button" class="kp-btn" data-kp="1">1</button>
+            <button type="button" class="kp-btn" data-kp="2">2</button>
+            <button type="button" class="kp-btn" data-kp="3">3</button>
+            <button type="button" class="kp-btn" data-kp="4">4</button>
+            <button type="button" class="kp-btn" data-kp="5">5</button>
+            <button type="button" class="kp-btn" data-kp="6">6</button>
+            <button type="button" class="kp-btn" data-kp="7">7</button>
+            <button type="button" class="kp-btn" data-kp="8">8</button>
+            <button type="button" class="kp-btn" data-kp="9">9</button>
+            <button type="button" class="kp-btn" data-kp=".">.</button>
+            <button type="button" class="kp-btn" data-kp="0">0</button>
+            <button type="button" class="kp-btn" data-kp="DEL">⌫</button>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button id="btn-kp-clear" type="button" class="btn btn-secondary">Clear</button>
+          <button id="btn-kp-stage" type="button" class="btn btn-primary">Stage Amount</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: AWARD / SPLIT POT ==================== -->
+    <div id="modal-award" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="award-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="award-title">Award Pot</h2>
+          <button type="button" class="btn-icon-sm modal-close" data-close="modal-award" aria-label="Close">✕</button>
+        </div>
+        <div id="award-body" class="modal-body"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary modal-close" data-close="modal-award">Cancel</button>
+          <button id="btn-confirm-award" type="button" class="btn btn-primary">Confirm Payout</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: FREE-FORM TAKE CHANGE ==================== -->
+    <div id="modal-take" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="take-title">
+      <div class="modal-card modal-sm">
+        <div class="modal-header">
+          <h2 id="take-title">Take Change from Pot</h2>
+          <button type="button" class="btn-icon-sm modal-close" data-close="modal-take" aria-label="Close">✕</button>
+        </div>
+        <form id="form-take" class="modal-body" autocomplete="off">
+          <p class="modal-desc">Available in pot: <strong id="take-pot-max">0</strong></p>
+          <div class="field">
+            <label for="take-amount">Amount to Take</label>
+            <input id="take-amount" type="number" step="any" min="0.01" required inputmode="decimal" />
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary modal-close" data-close="modal-take">Cancel</button>
+            <button type="submit" class="btn btn-primary">Take Chips</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Toast Notification & Flying Chip Layer -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+    <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
