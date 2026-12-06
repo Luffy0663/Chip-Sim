@@ -123,11 +123,11 @@
 
       <!-- Center Felt -->
       <section class="felt-stage" aria-label="Table Felt">
+        <!-- All Players Roster (Always Visible, Zero Overlap) -->
+        <div id="seats-ring" class="players-roster" aria-label="Players"></div>
+
         <div class="felt-oval">
           <div class="felt-rim"></div>
-
-          <!-- Radial Seats Container -->
-          <div id="seats-ring" class="seats-ring"></div>
 
           <!-- Center Dynamic Area: Poker / Freeform Pot -->
           <div id="center-pot-panel" class="center-panel">
@@ -145,6 +145,7 @@
             </div>
             <div id="side-pots-list" class="side-pots-list"></div>
             <div id="host-poker-controls" class="host-center-controls" hidden>
+              <button id="btn-quick-win" type="button" class="btn-mini btn-mini-emerald" hidden>Award &amp; Next</button>
               <button id="btn-next-street" type="button" class="btn-mini">Next Street</button>
               <button id="btn-award-pot" type="button" class="btn-mini btn-mini-gold">Award Pot</button>
               <button id="btn-next-hand" type="button" class="btn-mini">Next Hand</button>

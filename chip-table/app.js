@@ -745,21 +745,9 @@ function renderSeats(room) {
   const ring = document.getElementById('seats-ring');
   ring.innerHTML = '';
   const players = room.players || [];
-  const count = players.length;
-  if (count === 0) return;
-
-  const meIdx = players.findIndex((p) => p.id === appState.playerId);
-  const rotateOffset = meIdx >= 0 ? meIdx : 0;
+  if (players.length === 0) return;
 
   players.forEach((p, idx) => {
-    const relIdx = (idx - rotateOffset + count) % count;
-    // Place "me" at bottom (90 deg = pi/2)
-    const angle = Math.PI / 2 + (2 * Math.PI * relIdx) / count;
-    const rx = 43;
-    const ry = 41;
-    const left = 50 + rx * Math.cos(angle);
-    const top = 50 + ry * Math.sin(angle);
-
     const node = document.createElement('div');
     node.className = 'seat-node';
     if (p.id === appState.playerId) node.classList.add('is-me');
@@ -767,8 +755,6 @@ function renderSeats(room) {
       node.classList.add('is-turn');
     }
     if (p.status === 'folded' || p.status === 'out') node.classList.add('is-folded');
-    node.style.left = `${left}%`;
-    node.style.top = `${top}%`;
     node.dataset.playerId = p.id;
 
     const badges = [];
@@ -982,6 +968,20 @@ function renderAll() {
   const hostPokerControls = document.getElementById('host-poker-controls');
   hostPokerControls.hidden = !(isPoker && isHost);
 
+  const quickWinBtn = document.getElementById('btn-quick-win');
+  if (isPoker && isHost && (room.table.pot || 0) > 0) {
+    const contenders = room.players.filter((p) => p.status !== 'folded' && p.status !== 'out');
+    if (contenders.length === 1) {
+      quickWinBtn.hidden = false;
+      quickWinBtn.textContent = `Award ${contenders[0].name} & Next`;
+      quickWinBtn.dataset.winnerId = contenders[0].id;
+    } else {
+      quickWinBtn.hidden = true;
+    }
+  } else {
+    quickWinBtn.hidden = true;
+  }
+
   if (isPoker) {
     const me = room.players.find((p) => p.id === appState.playerId);
     const toCall = me ? Math.max(0, (room.table.currentHighBet || 0) - (me.currentBet || 0)) : 0;
@@ -1002,6 +1002,66 @@ function escapeHtml(str) {
 }
 
 // ==================== AWARD / SHOWDOWN MODAL ====================
+function awardSingleWinnerAndAdvance(winnerId) {
+  const room = appState.room;
+  const next = JSON.parse(JSON.stringify(room));
+  const winner = next.players.find((p) => p.id === winnerId);
+  if (!winner) return;
+
+  winner.stack += next.table.pot || 0;
+  next.table.pot = 0;
+  next.table.sidePots = [];
+
+  if (next.mode === 'poker') {
+    next.players.forEach((p) => {
+      p.currentBet = 0;
+      p.totalHandBet = 0;
+      p.status = p.stack > 0 ? 'active' : 'out';
+    });
+
+    const dealerIdx = nextActiveOrAllinIndex(next.players, next.table.dealerIndex);
+    next.table.dealerIndex = dealerIdx;
+    next.table.street = 'preflop';
+    next.table.currentHighBet = 0;
+    next.table.minRaise = next.config.bigBlind || next.config.baseUnit;
+    next.table.roundNumber = (next.table.roundNumber || 1) + 1;
+
+    const activeCount = next.players.filter((p) => p.status === 'active').length;
+    if (activeCount >= 2) {
+      const sbIdx = activeCount === 2 ? dealerIdx : nextEligibleSeatIndex(next.players, dealerIdx);
+      const bbIdx = nextEligibleSeatIndex(next.players, sbIdx);
+      const postBlind = (idx, amt) => {
+        const p = next.players[idx];
+        const paid = Math.min(p.stack, amt);
+        p.stack -= paid;
+        p.currentBet += paid;
+        p.totalHandBet += paid;
+        if (p.stack === 0) p.status = 'allin';
+        next.table.pot += paid;
+        if (p.currentBet > next.table.currentHighBet) next.table.currentHighBet = p.currentBet;
+      };
+      postBlind(sbIdx, next.config.smallBlind || 0);
+      postBlind(bbIdx, next.config.bigBlind || 0);
+      next.table.sidePots = computeSidePots(next.players);
+      next.table.turnIndex = nextEligibleSeatIndex(next.players, bbIdx);
+    } else {
+      next.table.turnIndex = dealerIdx;
+    }
+  } else {
+    next.players.forEach((p) => {
+      p.currentBet = 0;
+      p.totalHandBet = 0;
+    });
+    next.table.roundNumber = (next.table.roundNumber || 1) + 1;
+  }
+
+  pushHistoryAndBump(next);
+  document.getElementById('modal-award').hidden = true;
+  SoundEngine.playWin();
+  SoundEngine.haptic([25, 40, 25]);
+  commitState(next);
+}
+
 function openAwardModal() {
   const room = appState.room;
   const body = document.getElementById('award-body');
@@ -1012,10 +1072,45 @@ function openAwardModal() {
       ? room.table.sidePots
       : [{ amount: room.table.pot, eligibleIds: room.players.map((p) => p.id) }];
 
+  if (pots.length === 1) {
+    const label = document.createElement('p');
+    label.className = 'modal-desc';
+    label.textContent =
+      room.mode === 'poker'
+        ? '1-Tap Winner (awards pot & deals next hand):'
+        : '1-Tap Winner (awards pot & starts next round):';
+    body.appendChild(label);
+
+    const quickGrid = document.createElement('div');
+    quickGrid.className = 'award-quick-grid';
+    room.players
+      .filter((p) => pots[0].eligibleIds.includes(p.id))
+      .forEach((p) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn-quick-winner';
+        b.textContent = p.name;
+        b.addEventListener('click', () => awardSingleWinnerAndAdvance(p.id));
+        quickGrid.appendChild(b);
+      });
+    body.appendChild(quickGrid);
+  }
+
+  const splitWrap = pots.length === 1 ? document.createElement('details') : document.createElement('div');
+  if (pots.length === 1) {
+    const sum = document.createElement('summary');
+    sum.style.cursor = 'pointer';
+    sum.style.fontSize = '0.82rem';
+    sum.style.color = 'var(--muted)';
+    sum.style.marginBottom = '8px';
+    sum.textContent = 'Split pot between multiple winners...';
+    splitWrap.appendChild(sum);
+  }
+
   pots.forEach((pot, idx) => {
     const box = document.createElement('div');
     box.className = 'award-pot-box';
-    const title = pots.length > 1 ? (idx === 0 ? 'Main Pot' : `Side Pot ${idx}`) : 'Total Pot';
+    const title = pots.length > 1 ? (idx === 0 ? 'Main Pot' : `Side Pot ${idx}`) : 'Split Pot';
     box.innerHTML = `<div class="award-pot-title">${title}: ${formatUnits(pot.amount)}</div>`;
 
     const list = document.createElement('div');
@@ -1030,8 +1125,9 @@ function openAwardModal() {
       });
 
     box.appendChild(list);
-    body.appendChild(box);
+    splitWrap.appendChild(box);
   });
+  body.appendChild(splitWrap);
 
   document.getElementById('modal-award').hidden = false;
 }
@@ -1544,6 +1640,10 @@ function bindEvents() {
   foldBtn.addEventListener('pointercancel', cancelFold);
 
   // Host Poker Controls
+  document.getElementById('btn-quick-win').addEventListener('click', (e) => {
+    const wid = e.currentTarget.dataset.winnerId;
+    if (wid) awardSingleWinnerAndAdvance(wid);
+  });
   document.getElementById('btn-next-street').addEventListener('click', handleNextStreet);
   document.getElementById('btn-award-pot').addEventListener('click', openAwardModal);
   document.getElementById('btn-next-hand').addEventListener('click', handleNextHand);
