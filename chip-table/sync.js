@@ -7,7 +7,16 @@ const FIREBASE_APP_URL = 'https://www.gstatic.com/firebasejs/10.14.1/firebase-ap
 const FIREBASE_DB_URL = 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
 
 // Optional default config for zero-setup GitHub Pages deployments
-export const DEFAULT_FIREBASE_CONFIG = {};
+export const DEFAULT_FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyDh2_iJjGYKFgXjwjwJ5eZF5Gt5NE_-IDA',
+  authDomain: 'chip-sim-f1ee3.firebaseapp.com',
+  databaseURL: 'https://chip-sim-f1ee3-default-rtdb.asia-southeast1.firebasedatabase.app',
+  projectId: 'chip-sim-f1ee3',
+  storageBucket: 'chip-sim-f1ee3.firebasestorage.app',
+  messagingSenderId: '674363170487',
+  appId: '1:674363170487:web:d2854f1dd3f029d1f9b732',
+  measurementId: 'G-ZGZY6HX47V',
+};
 
 class SyncAdapterImpl {
   constructor() {
